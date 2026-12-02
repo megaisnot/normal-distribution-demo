@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>표준정규분포 - 유의수준과 기각역</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+        }
+        .page-header {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: 1rem;
+            align-items: start;
+        }
+        @media (min-width: 768px) {
+            .page-header {
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            }
+        }
+        .glow-red {
+            filter: drop-shadow(0 0 8px rgba(244, 63, 94, 0.4));
+        }
+        .glow-blue {
+            filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.3));
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-center items-center p-4 md:p-8 select-none">
+
+    <div class="w-full max-w-5xl bg-slate-900/90 rounded-3xl border border-slate-800 p-6 md:p-10 shadow-2xl backdrop-blur-md flex flex-col items-center">
+        
+        <header class="page-header w-full mb-6">
+            <div>
+                <h1 class="text-2xl md:text-4xl font-extrabold text-white tracking-tight mb-2">
+                    표준정규분포 <span class="block text-indigo-400 font-medium text-lg md:text-2xl">(Standard Normal Distribution)</span>
+                </h1>
+                <p class="text-slate-400 text-sm md:text-base font-medium">
+                    유의수준 α = 0.05에서의 양측검정
+                </p>
+            </div>
+            <aside class="rounded-xl border border-slate-700 bg-slate-950/60 p-4 text-sm leading-relaxed text-slate-300" aria-labelledby="guideTitle" style="word-break: keep-all; overflow-wrap: anywhere;">
+                <h2 id="guideTitle" class="mb-2 font-bold text-slate-100">사용 안내</h2>
+                <p>유의수준은 <strong class="text-slate-100">0.05로 고정</strong>되어 있습니다.</p>
+                <p class="mt-2">슬라이더로 검정통계량을 바꾸면 그래프 양쪽 꼬리의 색칠된 면적이 달라집니다. 두 면적의 합이 <strong class="text-slate-100">유의확률(p값)</strong>입니다.</p>
+                <p class="mt-2">아래 ‘가설검정 판단’에서 결과를 확인하세요.</p>
+                <ul class="mt-1 list-disc space-y-1 pl-5">
+                    <li>p값이 0.05보다 작으면 <strong class="text-slate-100">영가설 기각</strong></li>
+                    <li>p값이 0.05 이상이면 <strong class="text-slate-100">영가설을 기각하지 못함</strong></li>
+                </ul>
+            </aside>
+        </header>
+
+        <div class="w-full relative aspect-[16/9] max-h-[560px] bg-slate-950/80 rounded-2xl border border-slate-800/80 overflow-hidden shadow-inner p-2 md:p-4 flex items-center justify-center">
+            <svg id="normalDistributionSvg" class="w-full h-full" viewBox="0 0 1000 520" preserveAspectRatio="xMidYMid meet">
+                <defs>
+                    <!-- Gradient for Rejection Regions -->
+                    <linearGradient id="rejectionGradient" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.85" />
+                        <stop offset="100%" stop-color="#f43f5e" stop-opacity="0.2" />
+                    </linearGradient>
+
+                    <!-- Gradient & Pattern for p-value Region -->
+                    <pattern id="pvalueHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                        <line x1="0" y1="0" x2="0" y2="8" stroke="#fbbf24" stroke-width="3" opacity="0.9" />
+                    </pattern>
+                    <linearGradient id="pvalueGradient" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.9" />
+                        <stop offset="100%" stop-color="#b45309" stop-opacity="0.5" />
+                    </linearGradient>
+
+                    <!-- Gradient for Acceptance Region -->
+                    <linearGradient id="curveGradient" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.15" />
+                        <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.01" />
+                    </linearGradient>
+
+                    <!-- Glow filter for lines -->
+                    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+                        <feGaussianBlur stdDeviation="3" result="blur" />
+                        <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                    </filter>
+                </defs>
+
+                <!-- SVG Graphics will be populated dynamically by JavaScript -->
+            </svg>
+        </div>
+
+        <!-- Interactive z-Value Slider Control -->
+        <div class="w-full bg-slate-950/90 rounded-2xl border border-slate-800 p-4 md:p-5 mt-4 flex flex-col md:flex-row items-center justify-between gap-4 shadow-lg">
+            <div class="flex items-center gap-3 w-full md:w-auto">
+                <span class="text-xs md:text-sm font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">검정통계량 조절</span>
+                <span class="bg-amber-500/10 border border-amber-500/30 text-amber-300 px-3 py-1 rounded-lg text-base md:text-lg font-bold font-mono min-w-[100px] text-center">
+                    z = <span id="zValueText">2.17</span>
+                </span>
+            </div>
+
+            <div class="flex items-center gap-4 w-full md:flex-1">
+                <span class="text-xs text-slate-500 font-mono font-medium">0.00</span>
+                <input id="zSlider" type="range" min="0.00" max="3.50" step="0.01" value="2.17" 
+                       class="w-full h-2.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-amber-400 hover:accent-amber-300 transition-all focus:outline-none focus:ring-2 focus:ring-amber-500/50">
+                <span class="text-xs text-slate-500 font-mono font-medium">3.50</span>
+            </div>
+
+            <div class="text-right whitespace-nowrap text-xs md:text-sm text-slate-400 font-medium">
+                양측 p-value: <span id="pValText" class="text-amber-400 font-bold font-mono text-base md:text-lg ml-1">0.0300</span>
+            </div>
+        </div>
+
+        <div id="decisionCard" class="w-full mt-4 p-4 rounded-2xl border flex flex-col sm:flex-row items-center justify-between gap-3 transition-all duration-300 bg-rose-950/20 border-rose-900/50 shadow-lg">
+            <div class="flex flex-wrap items-center justify-center gap-3">
+                <span class="text-xs md:text-sm font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">가설검정 판단:</span>
+                <span id="pCompareText" class="font-mono text-sm md:text-base font-semibold px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-amber-300">
+                    p-value (0.0300) &lt; &alpha; (0.05)
+                </span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-xs text-slate-400 font-medium whitespace-nowrap">결론:</span>
+                <span id="decisionText" class="text-base md:text-lg font-black px-4 py-1.5 rounded-xl shadow-md bg-rose-500/20 text-rose-300 border border-rose-500/50 whitespace-nowrap">
+                    영가설 기각
+                </span>
+            </div>
+        </div>
+
+        <!-- Footer Info Box -->
+        <div class="mt-6 flex flex-wrap items-center justify-center gap-3 text-xs md:text-sm text-slate-400 border-t border-slate-800/80 pt-5 w-full">
+            <div class="flex items-center gap-2 bg-slate-800/60 px-3 py-1.5 rounded-full border border-slate-700/50">
+                <span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span>
+                <span>유의수준: <strong>α = 0.05 (양쪽 2.5%)</strong></span>
+            </div>
+            <div class="flex items-center gap-2 bg-slate-800/60 px-3 py-1.5 rounded-full border border-amber-500/40 bg-amber-950/20">
+                <span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span>
+                <span class="text-amber-200">관측 p-value: <strong id="footerPValText">0.0300</strong></span>
+            </div>
+            <div class="flex items-center gap-2 bg-slate-800/60 px-3 py-1.5 rounded-full border border-slate-700/50">
+                <span class="w-3 h-3 rounded-full bg-sky-400 inline-block"></span>
+                <span>임계값: <strong>z = ±1.96</strong></span>
+            </div>
+            <div class="flex items-center gap-2 bg-slate-800/60 px-3 py-1.5 rounded-full border border-amber-500/40 bg-amber-950/20">
+                <span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span>
+                <span class="text-amber-200">검정통계량: <strong id="footerZObsText">z = +2.17</strong></span>
+            </div>
+        </div>
+
+        <footer class="mt-6 w-full text-center text-sm leading-relaxed text-slate-400">
+            <p>by 꽃보다심리학 헤아림심리연구소</p>
+            <p lang="en">Haearim Psychology Research Institute</p>
+        </footer>
+    </div>
+
+    <script>
+        const svg = document.getElementById('normalDistributionSvg');
+        const zSlider = document.getElementById('zSlider');
+        const zValueText = document.getElementById('zValueText');
+        const pValText = document.getElementById('pValText');
+        const footerPValText = document.getElementById('footerPValText');
+        const footerZObsText = document.getElementById('footerZObsText');
+        const pCompareText = document.getElementById('pCompareText');
+        const decisionText = document.getElementById('decisionText');
+        const decisionCard = document.getElementById('decisionCard');
+        
+        // Dimensions & Margins
+        const svgWidth = 1000;
+        const svgHeight = 520;
+        const margin = { top: 60, right: 60, bottom: 90, left: 60 };
+        const plotWidth = svgWidth - margin.left - margin.right;
+        const plotHeight = svgHeight - margin.top - margin.bottom;
+
+        // X and Y domain limits
+        const minX = -4.0;
+        const maxX = 4.0;
+        const minY = 0.0;
+        const maxY = 0.44; // Peak of N(0,1) is 1/sqrt(2*PI) ~ 0.3989
+
+        let zObs = 2.17;
+
+        // Standard Normal Probability Density Function (PDF)
+        function standardNormalPdf(x) {
+            return (1 / Math.sqrt(2 * Math.PI)) * Math.exp(-0.5 * x * x);
+        }
+
+        // Standard Normal CDF Approximation
+        function standardNormalCdf(x) {
+            const absX = Math.abs(x);
+            const t = 1 / (1 + 0.2316419 * absX);
+            const d = 0.3989422804014327; // 1 / Math.sqrt(2 * Math.PI)
+            const prob = d * Math.exp(-absX * absX / 2) * t * (0.319381530 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+            return x >= 0 ? 1 - prob : prob;
+        }
+
+        // Mapping math coordinates to SVG pixel coordinates
+        function mapX(x) {
+            return margin.left + ((x - minX) / (maxX - minX)) * plotWidth;
+        }
+
+        function mapY(y) {
+            return margin.top + plotHeight - ((y - minY) / (maxY - minY)) * plotHeight;
+        }
+
+        function renderGraph() {
+            // Clear existing SVG content except defs
+            const defs = svg.querySelector('defs').outerHTML;
+            svg.innerHTML = defs;
+
+            const zAlpha = 1.96;
+            const samples = 400;
+            const step = (maxX - minX) / samples;
+
+            // Compute p-value
+            const tailP = 1 - standardNormalCdf(zObs);
+            const twoTailedP = tailP * 2;
+
+            // Update DOM text representations
+            const zFormatted = zObs.toFixed(2);
+            const alpha = 0.05;
+            const roundedP = twoTailedP.toFixed(4);
+            const pFormatted = Number(roundedP) === alpha ? twoTailedP.toFixed(7) : roundedP;
+            zValueText.textContent = zFormatted;
+            pValText.textContent = pFormatted;
+            footerPValText.textContent = `${pFormatted} (양쪽 ${(tailP * 100).toFixed(2)}% × 2)`;
+            footerZObsText.textContent = `z = +${zFormatted}`;
+
+            if (twoTailedP < alpha) {
+                pCompareText.innerHTML = `p-value (${pFormatted}) &lt; &alpha; (0.05)`;
+                decisionText.textContent = '영가설 기각';
+                decisionText.className = 'text-base md:text-lg font-black px-4 py-1.5 rounded-xl shadow-md bg-rose-500/20 text-rose-300 border border-rose-500/50 whitespace-nowrap';
+                decisionCard.className = 'w-full mt-4 p-4 rounded-2xl border flex flex-col sm:flex-row items-center justify-between gap-3 transition-all duration-300 bg-rose-950/20 border-rose-900/50 shadow-lg';
+            } else {
+                pCompareText.innerHTML = `p-value (${pFormatted}) &ge; &alpha; (0.05)`;
+                decisionText.textContent = '영가설을 기각하지 못함';
+                decisionText.className = 'text-base md:text-lg font-black px-4 py-1.5 rounded-xl shadow-md bg-sky-500/20 text-sky-300 border border-sky-500/50 whitespace-nowrap';
+                decisionCard.className = 'w-full mt-4 p-4 rounded-2xl border flex flex-col sm:flex-row items-center justify-between gap-3 transition-all duration-300 bg-slate-900/90 border-slate-800 shadow-lg';
+            }
+
+            // Generate overall curve points
+            let curvePoints = [];
+            let leftAlphaPoints = [];
+            let rightAlphaPoints = [];
+            let leftPValuePoints = [];
+            let rightPValuePoints = [];
+
+            for (let i = 0; i <= samples; i++) {
+                const x = minX + i * step;
+                const y = standardNormalPdf(x);
+                const px = mapX(x);
+                const py = mapY(y);
+
+                curvePoints.push({ x, y, px, py });
+
+                if (x <= -zAlpha) leftAlphaPoints.push({ x, y, px, py });
+                if (x >= zAlpha) rightAlphaPoints.push({ x, y, px, py });
+                if (x <= -zObs) leftPValuePoints.push({ x, y, px, py });
+                if (x >= zObs) rightPValuePoints.push({ x, y, px, py });
+            }
+
+            // Ensure exact boundary points for smooth shading edges
+            const yAlpha = standardNormalPdf(zAlpha);
+            const pxLeftAlpha = mapX(-zAlpha);
+            const pxRightAlpha = mapX(zAlpha);
+            const pyAlpha = mapY(yAlpha);
+
+            leftAlphaPoints.push({ x: -zAlpha, y: yAlpha, px: pxLeftAlpha, py: pyAlpha });
+            rightAlphaPoints.unshift({ x: zAlpha, y: yAlpha, px: pxRightAlpha, py: pyAlpha });
+
+            const yObs = standardNormalPdf(zObs);
+            const pxLeftObs = mapX(-zObs);
+            const pxRightObs = mapX(zObs);
+            const pyObs = mapY(yObs);
+
+            if (zObs > 0) {
+                leftPValuePoints.push({ x: -zObs, y: yObs, px: pxLeftObs, py: pyObs });
+                rightPValuePoints.unshift({ x: zObs, y: yObs, px: pxRightObs, py: pyObs });
+            }
+
+            const xAxisY = mapY(0);
+
+            // 1. Draw Axis Baseline
+            const xAxis = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            xAxis.setAttribute('x1', margin.left - 20);
+            xAxis.setAttribute('y1', xAxisY);
+            xAxis.setAttribute('x2', svgWidth - margin.right + 20);
+            xAxis.setAttribute('y2', xAxisY);
+            xAxis.setAttribute('stroke', '#475569');
+            xAxis.setAttribute('stroke-width', '2');
+            svg.appendChild(xAxis);
+
+            // 2. Draw Main Curve Fill (Center / Background)
+            let fullPathD = `M ${curvePoints[0].px} ${xAxisY} `;
+            curvePoints.forEach(pt => fullPathD += `L ${pt.px} ${pt.py} `);
+            fullPathD += `L ${curvePoints[curvePoints.length - 1].px} ${xAxisY} Z`;
+
+            const fullFill = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            fullFill.setAttribute('d', fullPathD);
+            fullFill.setAttribute('fill', 'url(#curveGradient)');
+            svg.appendChild(fullFill);
+
+            // 3. Draw Left/Right Rejection Region Fill (alpha = 0.05)
+            let leftAlphaPath = `M ${mapX(minX)} ${xAxisY} `;
+            leftAlphaPoints.forEach(pt => leftAlphaPath += `L ${pt.px} ${pt.py} `);
+            leftAlphaPath += `L ${pxLeftAlpha} ${xAxisY} Z`;
+
+            const leftShade = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            leftShade.setAttribute('d', leftAlphaPath);
+            leftShade.setAttribute('fill', 'url(#rejectionGradient)');
+            svg.appendChild(leftShade);
+
+            let rightAlphaPath = `M ${pxRightAlpha} ${xAxisY} `;
+            rightAlphaPoints.forEach(pt => rightAlphaPath += `L ${pt.px} ${pt.py} `);
+            rightAlphaPath += `L ${mapX(maxX)} ${xAxisY} Z`;
+
+            const rightShade = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            rightShade.setAttribute('d', rightAlphaPath);
+            rightShade.setAttribute('fill', 'url(#rejectionGradient)');
+            svg.appendChild(rightShade);
+
+            // 4. Overlay p-value Tail Regions (|z| >= zObs) with Stripe Pattern + Gold Fill
+            if (leftPValuePoints.length > 0 && zObs > 0) {
+                let leftPPath = `M ${mapX(minX)} ${xAxisY} `;
+                leftPValuePoints.forEach(pt => leftPPath += `L ${pt.px} ${pt.py} `);
+                leftPPath += `L ${pxLeftObs} ${xAxisY} Z`;
+
+                const leftPShade = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                leftPShade.setAttribute('d', leftPPath);
+                leftPShade.setAttribute('fill', 'url(#pvalueGradient)');
+                svg.appendChild(leftPShade);
+
+                const leftPHatch = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                leftPHatch.setAttribute('d', leftPPath);
+                leftPHatch.setAttribute('fill', 'url(#pvalueHatch)');
+                svg.appendChild(leftPHatch);
+            }
+
+            if (rightPValuePoints.length > 0 && zObs > 0) {
+                let rightPPath = `M ${pxRightObs} ${xAxisY} `;
+                rightPValuePoints.forEach(pt => rightPPath += `L ${pt.px} ${pt.py} `);
+                rightPPath += `L ${mapX(maxX)} ${xAxisY} Z`;
+
+                const rightPShade = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                rightPShade.setAttribute('d', rightPPath);
+                rightPShade.setAttribute('fill', 'url(#pvalueGradient)');
+                svg.appendChild(rightPShade);
+
+                const rightPHatch = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                rightPHatch.setAttribute('d', rightPPath);
+                rightPHatch.setAttribute('fill', 'url(#pvalueHatch)');
+                svg.appendChild(rightPHatch);
+            }
+
+            // 5. Draw Bell Curve Line
+            let lineD = `M ${curvePoints[0].px} ${curvePoints[0].py} `;
+            curvePoints.forEach(pt => lineD += `L ${pt.px} ${pt.py} `);
+
+            const curveLine = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            curveLine.setAttribute('d', lineD);
+            curveLine.setAttribute('fill', 'none');
+            curveLine.setAttribute('stroke', '#38bdf8');
+            curveLine.setAttribute('stroke-width', '4');
+            curveLine.setAttribute('class', 'glow-blue');
+            svg.appendChild(curveLine);
+
+            // 6. Draw Boundary Vertical Lines at z = ±1.96 (Alpha Rejection Boundary)
+            [-zAlpha, zAlpha].forEach(zVal => {
+                const px = mapX(zVal);
+                const py = mapY(standardNormalPdf(zVal));
+
+                const vLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                vLine.setAttribute('x1', px);
+                vLine.setAttribute('y1', xAxisY);
+                vLine.setAttribute('x2', px);
+                vLine.setAttribute('y2', py - 15);
+                vLine.setAttribute('stroke', '#f43f5e');
+                vLine.setAttribute('stroke-width', '2');
+                vLine.setAttribute('stroke-dasharray', '4 4');
+                vLine.setAttribute('class', 'glow-red');
+                svg.appendChild(vLine);
+
+                const tick = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                tick.setAttribute('cx', px);
+                tick.setAttribute('cy', xAxisY);
+                tick.setAttribute('r', '3.5');
+                tick.setAttribute('fill', '#f43f5e');
+                svg.appendChild(tick);
+            });
+
+            // 7. Draw Vertical Lines at z = -zObs and z = +zObs (Observed Statistic)
+            const obsValues = zObs === 0 ? [0] : [-zObs, zObs];
+            obsValues.forEach(zVal => {
+                const px = mapX(zVal);
+                const py = mapY(standardNormalPdf(zVal));
+
+                const vLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                vLine.setAttribute('x1', px);
+                vLine.setAttribute('y1', xAxisY);
+                vLine.setAttribute('x2', px);
+                vLine.setAttribute('y2', py - 35);
+                vLine.setAttribute('stroke', '#f59e0b');
+                vLine.setAttribute('stroke-width', '2.5');
+                svg.appendChild(vLine);
+
+                const tick = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                tick.setAttribute('cx', px);
+                tick.setAttribute('cy', xAxisY);
+                tick.setAttribute('r', '4.5');
+                tick.setAttribute('fill', '#f59e0b');
+                svg.appendChild(tick);
+            });
+
+            // 8. Draw Standard Reference Ticks (-3, -2, -1, 0, 1, 2, 3)
+            [-3, -2, -1, 0, 1, 2, 3].forEach(z => {
+                const px = mapX(z);
+                const tickLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                tickLine.setAttribute('x1', px);
+                tickLine.setAttribute('y1', xAxisY);
+                tickLine.setAttribute('x2', px);
+                tickLine.setAttribute('y2', xAxisY + 6);
+                tickLine.setAttribute('stroke', '#64748b');
+                tickLine.setAttribute('stroke-width', '1.5');
+                svg.appendChild(tickLine);
+
+                const tickLabel = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                tickLabel.setAttribute('x', px);
+                tickLabel.setAttribute('y', xAxisY + 22);
+                tickLabel.setAttribute('text-anchor', 'middle');
+                tickLabel.setAttribute('fill', '#94a3b8');
+                tickLabel.setAttribute('font-size', '13');
+                tickLabel.setAttribute('font-weight', '500');
+                tickLabel.textContent = z === 0 ? '0' : (z > 0 ? `+${z}` : `${z}`);
+                svg.appendChild(tickLabel);
+            });
+
+            // 9. Display Boundary Text Labels (α = 1.96 & dynamic zObs)
+            let boundaries = [
+                { val: '-1.96', x: -zAlpha, color: '#f43f5e', yOffset: 46 },
+                { val: '+1.96', x: zAlpha, color: '#f43f5e', yOffset: 46 }
+            ];
+
+            if (zObs === 0) {
+                boundaries.push({ val: 'z = 0.00', x: 0, color: '#f59e0b', yOffset: 68 });
+            } else {
+                boundaries.push(
+                    { val: `-${zFormatted}`, x: -zObs, color: '#f59e0b', yOffset: 68 },
+                    { val: `+${zFormatted}`, x: zObs, color: '#f59e0b', yOffset: 68 }
+                );
+            }
+
+            boundaries.forEach(b => {
+                const px = mapX(b.x);
+                const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                label.setAttribute('x', px);
+                label.setAttribute('y', xAxisY + b.yOffset);
+                label.setAttribute('text-anchor', 'middle');
+                label.setAttribute('fill', b.color);
+                label.setAttribute('font-size', '16');
+                label.setAttribute('font-weight', '800');
+                label.textContent = b.val;
+                svg.appendChild(label);
+            });
+
+            // 10. Rejection Region Labels ("영가설 기각 영역")
+            const regions = [
+                { text: '영가설 기각 영역', x: -2.85, y: 0.12 },
+                { text: '영가설 기각 영역', x: 2.85, y: 0.12 }
+            ];
+
+            regions.forEach(r => {
+                const px = mapX(r.x);
+                const py = mapY(r.y);
+
+                const textEl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                textEl.setAttribute('x', px);
+                textEl.setAttribute('y', py);
+                textEl.setAttribute('text-anchor', 'middle');
+                textEl.setAttribute('fill', '#ffe4e6');
+                textEl.setAttribute('font-size', '16');
+                textEl.setAttribute('font-weight', '900');
+                textEl.setAttribute('class', 'glow-red');
+                textEl.textContent = r.text;
+                svg.appendChild(textEl);
+            });
+
+            // 11. p-value Labels & Indicators
+            if (zObs > 0) {
+                const tailPFormatted = tailP.toFixed(4);
+                const labelPos = Math.max(zObs + 0.5, 2.5);
+                const pValueRegions = [
+                    { x: -labelPos, y: 0.035, label: `p/2 = ${tailPFormatted}` },
+                    { x: labelPos, y: 0.035, label: `p/2 = ${tailPFormatted}` }
+                ];
+
+                pValueRegions.forEach(pv => {
+                    const px = mapX(pv.x);
+                    const py = mapY(pv.y);
+
+                    const pvText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    pvText.setAttribute('x', px);
+                    pvText.setAttribute('y', py);
+                    pvText.setAttribute('text-anchor', 'middle');
+                    pvText.setAttribute('fill', '#fde68a');
+                    pvText.setAttribute('font-size', '13');
+                    pvText.setAttribute('font-weight', '700');
+                    pvText.textContent = pv.label;
+                    svg.appendChild(pvText);
+                });
+            }
+
+            // Top Center p-value Summary Callout
+            const pSummaryGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+            
+            const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+            rect.setAttribute('x', mapX(0) - 150);
+            rect.setAttribute('y', mapY(0.40));
+            rect.setAttribute('width', '300');
+            rect.setAttribute('height', '44');
+            rect.setAttribute('rx', '12');
+            rect.setAttribute('fill', '#1e1b4b');
+            rect.setAttribute('stroke', '#f59e0b');
+            rect.setAttribute('stroke-width', '2');
+            pSummaryGroup.appendChild(rect);
+
+            const summaryText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            summaryText.setAttribute('x', mapX(0));
+            summaryText.setAttribute('y', mapY(0.40) + 27);
+            summaryText.setAttribute('text-anchor', 'middle');
+            summaryText.setAttribute('fill', '#fbbf24');
+            summaryText.setAttribute('font-size', '17');
+            summaryText.setAttribute('font-weight', '800');
+            summaryText.textContent = `관측된 p-value = ${pFormatted}`;
+            pSummaryGroup.appendChild(summaryText);
+
+            svg.appendChild(pSummaryGroup);
+
+            // 12. Center Label for Distribution Mean
+            const meanLabel = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            meanLabel.setAttribute('x', mapX(0));
+            meanLabel.setAttribute('y', mapY(0.18));
+            meanLabel.setAttribute('text-anchor', 'middle');
+            meanLabel.setAttribute('fill', '#38bdf8');
+            meanLabel.setAttribute('font-size', '18');
+            meanLabel.setAttribute('font-weight', '700');
+            meanLabel.setAttribute('opacity', '0.85');
+            meanLabel.textContent = '영가설 채택 영역 (95%)';
+            svg.appendChild(meanLabel);
+        }
+
+        zSlider.addEventListener('input', (e) => {
+            zObs = parseFloat(e.target.value);
+            renderGraph();
+        });
+
+        window.addEventListener('DOMContentLoaded', renderGraph);
+    </script>
+</body>
+</html>
