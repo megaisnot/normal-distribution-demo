@@ -152,10 +152,31 @@
         <footer class="mt-6 w-full text-center text-sm leading-relaxed text-slate-400">
             <p>by 꽃보다심리학 헤아림심리연구소</p>
             <p lang="en">Haearim Psychology Research Institute</p>
+            <div id="visitCounter" class="mt-3" hidden>
+                <img id="visitCounterBadge" class="mx-auto max-w-full" alt="페이지 조회수 배지. 숫자는 오늘 조회수, 누적 조회수 순입니다." referrerpolicy="no-referrer">
+            </div>
         </footer>
     </div>
 
     <script>
+        const publishedPage = 'https://megaisnot.github.io/normal-distribution-demo/';
+        if (window.location.href.split(/[?#]/, 1)[0] === publishedPage) {
+            const badge = document.getElementById('visitCounterBadge');
+            const badgeUrl = new URL('https://hitscounter.dev/api/hit');
+            badgeUrl.search = new URLSearchParams({
+                url: publishedPage,
+                label: '조회수 (오늘 / 누적)',
+                icon: 'eye',
+                color: '#0e7490',
+                style: 'flat',
+                tz: 'Asia/Seoul'
+            }).toString();
+            badge.addEventListener('load', () => {
+                document.getElementById('visitCounter').hidden = false;
+            }, { once: true });
+            badge.src = badgeUrl.href;
+        }
+
         const svg = document.getElementById('normalDistributionSvg');
         const zSlider = document.getElementById('zSlider');
         const zValueText = document.getElementById('zValueText');
